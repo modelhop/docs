@@ -26,7 +26,7 @@ order: 8
 2. **Body buffered** — needed in case of 429 retry
 3. **Account selected** — first available in sequence order
 4. **Token validated** — refreshed if expiring within 5 minutes
-5. **Auth header replaced** — original token swapped for account's token
+5. **Auth header replaced** — original token or API key swapped for account's token
 6. **Request forwarded** — through layer chain to final target
 7. **Response streamed** — piped back to Claude Code (SSE-compatible)
 
@@ -37,7 +37,7 @@ order: 8
 3. Account marked as rate-limited until reset time
 4. Next available account selected
 5. Same request body replayed with new auth token
-6. If all accounts exhausted, 429 returned to Claude Code
+6. If all accounts exhausted, 429 returned to Claude Code with the shortest wait in `Retry-After`
 
 ## Account selection
 
@@ -45,7 +45,8 @@ order: 8
 for each account in sequence order:
   skip if rate-limited (reset time in future)
   skip if no token loaded
-  refresh token if expiring soon
+  refresh token if expiring soon (once, shared by concurrent requests)
+  skip if the token has expired and the refresh failed
   → return first match
 ```
 
@@ -68,11 +69,11 @@ Keychain                     ModelHop memory
 - Tokens loaded from macOS Keychain at startup
 - Refreshed via OAuth when within 5 minutes of expiry
 - Refreshed tokens written back to Keychain (keeps `ccs` in sync)
-- Rate limit state is in-memory only (resets on proxy restart)
+- Rate limit state is in-memory only (kept on reload, resets on proxy restart)
 
 ## Layer chain
 
-Layers are resolved at startup into an ordered chain:
+Layers are resolved at startup and on reload into an ordered chain:
 
 ```
 config.layers (enabled only) + config.target
@@ -82,15 +83,17 @@ config.layers (enabled only) + config.target
 Request sent to layer1, which forwards to layer2, ..., which forwards to target
 ```
 
-ModelHop sends to the **first hop** in the chain. Each subsequent hop must forward to the next. The final target (`api.anthropic.com`) is always the last entry.
+ModelHop sends to the **first hop** in the chain. Each subsequent hop must be configured to forward to the next. The final target (`api.anthropic.com`) is always the last entry.
 
 ## Signals
 
 | Signal | Action |
 |--------|--------|
 | `SIGHUP` | Reload config.json, sequence.json, Keychain tokens, and resolve layer chain |
-| `SIGTERM` | Graceful shutdown |
-| `SIGINT` | Graceful shutdown (Ctrl+C) |
+| `SIGTERM` | Finish active responses, then exit |
+| `SIGINT` | Same (Ctrl+C) |
+
+A second `SIGTERM` or `SIGINT` exits immediately.
 
 ## Zero dependencies
 
@@ -100,4 +103,5 @@ ModelHop uses only Node.js built-in modules:
 - `https` — upstream API requests
 - `fs` — config and sequence file reading
 - `child_process` — macOS Keychain access via `security` CLI
+- `stream` — response streaming
 - `path`, `os` — file path resolution

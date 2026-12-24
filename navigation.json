@@ -1,9 +1,5 @@
 {
   "title": "ModelHop",
-  "logo": {
-    "light": "/logo-light.svg",
-    "dark": "/logo-dark.svg"
-  },
   "navigation": [
     {
       "group": "Overview",

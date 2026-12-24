@@ -15,8 +15,8 @@ Accounts are tried in the order they appear in `ccs`:
 
 ```bash
 $ ccs ls
-  1. mdd@eupry.com (eupry) ← tried first
-  2. mark@ulties.com       ← fallback on rate limit
+  1. you@example.com (work) ← tried first
+  2. other@example.com      ← fallback on rate limit
 ```
 
 ModelHop always prefers the lowest-numbered available account. When account 1's rate limit resets, it switches back to account 1 — even if account 2 is still available.
@@ -30,7 +30,7 @@ When an account gets a 429 response, ModelHop:
 3. Immediately retries the request with the next account
 4. Automatically starts using the account again once the cooldown expires
 
-If all accounts are rate-limited, the 429 is passed through to Claude Code.
+If all accounts are rate-limited, ModelHop answers with a 429. Its `Retry-After` header says when the first account becomes available again.
 
 ## Token refresh
 
@@ -38,6 +38,7 @@ OAuth tokens expire periodically. ModelHop automatically refreshes them:
 
 - Checks token expiry before each request
 - Refreshes 5 minutes before expiry to avoid failed requests
+- Keeps using the current token until it expires if a refresh fails
 - Writes refreshed tokens back to macOS Keychain (so `ccs` stays in sync)
 
 ## Adding accounts
@@ -50,8 +51,10 @@ ccs sw
 ccs add
 
 # ModelHop picks up changes on SIGHUP
-kill -HUP $(lsof -ti:4080)
+kill -HUP $(lsof -ti tcp:4080 -sTCP:LISTEN)
 ```
+
+> **Note**: Keep `-sTCP:LISTEN`. Without it, `lsof` also lists the Claude Code sessions connected to the proxy, and `SIGHUP` ends them.
 
 ## Checking account status
 
@@ -61,7 +64,7 @@ $ claude-proxy-status
   "accounts": [
     {
       "num": 1,
-      "email": "mdd@eupry.com",
+      "email": "you@example.com",
       "available": true,
       "rateLimitedUntil": null,
       "tokenExpiresAt": "2026-03-31T16:20:01.483Z",
@@ -69,7 +72,7 @@ $ claude-proxy-status
     },
     {
       "num": 2,
-      "email": "mark@ulties.com",
+      "email": "other@example.com",
       "available": false,
       "rateLimitedUntil": "2026-03-31T12:05:00.000Z",
       "tokenExpiresAt": "2026-03-31T15:31:39.717Z",

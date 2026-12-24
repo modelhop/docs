@@ -40,7 +40,7 @@ curl http://127.0.0.1:4080/
   "accounts": [
     {
       "num": 1,
-      "email": "mdd@eupry.com",
+      "email": "you@example.com",
       "available": true,
       "rateLimitedUntil": null,
       "tokenExpiresAt": "2026-03-31T16:20:01.483Z",
@@ -48,7 +48,7 @@ curl http://127.0.0.1:4080/
     },
     {
       "num": 2,
-      "email": "mark@ulties.com",
+      "email": "other@example.com",
       "available": false,
       "rateLimitedUntil": "2026-03-31T12:05:00.000Z",
       "tokenExpiresAt": "2026-03-31T15:31:39.717Z",
@@ -65,7 +65,7 @@ curl http://127.0.0.1:4080/
 | `status` | string | Always `"ok"` |
 | `uptime` | number | Seconds since proxy started |
 | `started` | string | ISO timestamp of proxy start |
-| `totalProxied` | number | Total requests forwarded |
+| `totalProxied` | number | Total requests received for proxying |
 | `totalRetries` | number | Total 429 retries across accounts |
 | `chain` | string[] | Resolved request chain (layers + target) |
 | `layers` | object[] | Configured layers with enabled state |
@@ -80,8 +80,19 @@ curl http://127.0.0.1:4080/
 | `available` | boolean | Can this account serve requests right now |
 | `rateLimitedUntil` | string\|null | ISO timestamp when rate limit expires |
 | `tokenExpiresAt` | string\|null | ISO timestamp when OAuth token expires |
-| `hasToken` | boolean | Whether a valid token is loaded |
+| `hasToken` | boolean | Whether an access token is loaded (it may have expired) |
 
 ## All other requests
 
 Any request other than `GET /` is proxied upstream through the account rotation and layer chain.
+
+## Errors from ModelHop
+
+Upstream responses are passed through unchanged. When ModelHop cannot get one, it answers in the API's error format, with a message that starts with `ModelHop:`.
+
+| Status | Error type | Cause |
+|--------|------------|-------|
+| 429 | `rate_limit_error` | All accounts are rate-limited. `Retry-After` holds the seconds until the first one is available |
+| 500 | `api_error` | Unexpected error in ModelHop. The message has the details |
+| 502 | `api_error` | The first layer or the target could not be reached |
+| 503 | `api_error` | No account has usable credentials. The proxy log has the details |

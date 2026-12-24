@@ -1,13 +1,13 @@
 ---
 title: Headroom Integration
 slug: /guides/headroom
-description: Reduce token usage by 70-95% with Headroom context compression.
+description: Reduce token usage with Headroom context compression.
 order: 5
 ---
 
 # Headroom Integration
 
-[Headroom](https://github.com/chopratejas/headroom) is a context compression layer that reduces token usage by 70-95%. It compresses tool outputs, large code blocks, and conversation context before they reach the LLM — same answers, fraction of the tokens.
+[Headroom](https://github.com/headroomlabs-ai/headroom) is a context compression layer. It compresses tool outputs, large code blocks, and conversation context before they reach the LLM. How much it saves depends on your sessions, so [check your own numbers](#monitoring-savings).
 
 ## How it fits
 
@@ -24,13 +24,13 @@ ModelHop handles account rotation. Headroom compresses the request context. The 
 pipx install "headroom-ai[proxy]"
 ```
 
-This installs the `headroom` CLI with proxy support. Requires Python 3.10+.
+This installs the `headroom` CLI with proxy support. Requires Python 3.11+.
 
 > **Note**: The package name on PyPI is `headroom-ai`, not `headroom`. The CLI command is `headroom`.
 
 ## Configure ModelHop
 
-Add Headroom as a layer with autostart in `config.json`:
+Add Headroom as a layer in `config.json`:
 
 ```json
 {
@@ -40,50 +40,24 @@ Add Headroom as a layer with autostart in `config.json`:
     {
       "name": "headroom",
       "url": "http://127.0.0.1:8787",
-      "enabled": true,
-      "autostart": {
-        "command": "headroom proxy --port 8787 --no-telemetry",
-        "healthcheck": "http://127.0.0.1:8787/health",
-        "log": "/tmp/headroom.log",
-        "pid": "/tmp/headroom.pid"
-      }
+      "enabled": true
     }
   ]
 }
 ```
 
-That's it. The next time you run `cc` (or any ModelHop alias), Headroom starts automatically if it's not already running.
+## Start Headroom
 
-## Autostart behavior
-
-When you run `cc`, the ModelHop launcher:
-
-1. Checks if Headroom is responding on its healthcheck URL
-2. If not, starts it using the `autostart.command`
-3. Waits up to 10 seconds for the healthcheck to pass
-4. Then starts the ModelHop proxy (which routes through Headroom)
-5. Finally launches Claude Code
-
-On subsequent runs, both processes are already running — startup is instant.
-
-### Autostart fields
-
-| Field | Required | Description |
-|-------|----------|-------------|
-| `command` | yes | Shell command to start the layer |
-| `healthcheck` | no | URL to poll for readiness (defaults to layer `url`) |
-| `log` | no | Log file path (defaults to `/tmp/{name}.log`) |
-| `pid` | no | PID file path (defaults to `/tmp/{name}.pid`) |
-
-## Manual start (optional)
-
-If you prefer to manage Headroom yourself instead of using autostart:
+ModelHop does not start layers for you. Start Headroom first, then start or reload ModelHop:
 
 ```bash
-headroom proxy --port 8787
+headroom proxy --port 8787 > /tmp/headroom.log 2>&1 &
+
+# Check that it is ready
+curl http://127.0.0.1:8787/health
 ```
 
-Remove the `autostart` block from config.json — ModelHop will still route through Headroom when it's running, and the proxy will return a 502 if it's not.
+While Headroom is enabled but not running, ModelHop answers with a 502.
 
 ### Headroom options
 
@@ -133,18 +107,9 @@ This adds three tools:
 
 ## Monitoring savings
 
-Headroom tracks token savings, cost reduction, and cache hit rates. Use the shell alias for a quick summary:
+Headroom tracks token savings, cost reduction, and cache hit rates.
 
-```bash
-$ claude-proxy-savings
-Tokens saved: 7,409 (7.9%)
-Cost saved: $0.0149 + $0.6333 (cache)
-Requests: 7
-```
-
-### Full stats
-
-For detailed breakdown by model, compression layer, and request history:
+For a detailed breakdown by model, compression layer, and request history:
 
 ```bash
 curl -s http://127.0.0.1:8787/stats | python3 -m json.tool
@@ -182,8 +147,7 @@ Set `"enabled": false` in config.json:
     {
       "name": "headroom",
       "url": "http://127.0.0.1:8787",
-      "enabled": false,
-      "autostart": { "..." : "..." }
+      "enabled": false
     }
   ]
 }
@@ -192,7 +156,7 @@ Set `"enabled": false` in config.json:
 Reload the proxy:
 
 ```bash
-kill -HUP $(lsof -ti:4080)
+kill -HUP $(lsof -ti tcp:4080 -sTCP:LISTEN)
 ```
 
-ModelHop will skip Headroom and send requests directly to the API. The `autostart` config is ignored when `enabled` is false.
+ModelHop will skip Headroom and send requests directly to the API.

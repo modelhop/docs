@@ -26,12 +26,9 @@ No `npm install` needed — ModelHop has zero dependencies.
 
 ## Set up accounts with ccs
 
-ModelHop reads account credentials from the `ccs` CLI. If you don't have accounts set up yet:
+ModelHop reads account credentials from the `ccs` CLI. If you don't have accounts set up yet, install [ccs](https://github.com/marktopper/claude-code-switcher), then:
 
 ```bash
-# Install ccs
-brew install ccs
-
 # Add your current Claude Code account
 ccs add
 
