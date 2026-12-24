@@ -35,7 +35,7 @@ ModelHop is configured via `config.json` in the project root and environment var
 | `url` | string | yes | Layer's URL (e.g. `http://127.0.0.1:8787`). May include a base path |
 | `enabled` | boolean | yes | Whether to route through this layer |
 
-ModelHop refuses to start when `config.json` is not valid JSON or contains an invalid URL. Without a `config.json`, it uses the defaults.
+ModelHop refuses to start when `config.json` is not valid JSON or when `target` or an enabled layer has an invalid URL. Without a `config.json`, it uses the defaults.
 
 ## Environment variables
 
@@ -68,7 +68,7 @@ ModelHop reloads config, accounts, and layers on `SIGHUP`:
 kill -HUP $(lsof -ti tcp:4080 -sTCP:LISTEN)
 ```
 
-This reloads without dropping active connections, and keeps known rate limits. If a file is missing or invalid, ModelHop logs the reason and keeps running with the previous state. Changing `port` requires a restart.
+This reloads without dropping active connections, and keeps known rate limits. If `config.json` is invalid, or `sequence.json` is missing or invalid, ModelHop logs the reason and keeps running with the previous state. If `config.json` is missing, it switches to the defaults. Changing `port` requires a restart.
 
 ## Full example
 

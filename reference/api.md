@@ -93,5 +93,6 @@ Upstream responses are passed through unchanged. When ModelHop cannot get one, i
 | Status | Error type | Cause |
 |--------|------------|-------|
 | 429 | `rate_limit_error` | All accounts are rate-limited. `Retry-After` holds the seconds until the first one is available |
+| 500 | `api_error` | Unexpected error in ModelHop. The message has the details |
 | 502 | `api_error` | The first layer or the target could not be reached |
 | 503 | `api_error` | No account has usable credentials. The proxy log has the details |
