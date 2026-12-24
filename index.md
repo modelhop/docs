@@ -7,7 +7,7 @@ order: 0
 
 # ModelHop
 
-Never hit a rate limit again. ModelHop is a lightweight local proxy that sits between your AI coding tools and LLM APIs, automatically rotating between accounts when one gets rate-limited.
+ModelHop is a lightweight local proxy that sits between your AI coding tools and LLM APIs, automatically rotating between accounts when one gets rate-limited.
 
 ## How it works
 
@@ -23,7 +23,7 @@ Claude Code → ModelHop (:4080) → [layers] → api.anthropic.com
 
 ## Features
 
-- **Multi-account rotation** — round-robin through accounts on rate limits
+- **Multi-account rotation** — moves to the next account on a rate limit
 - **Ordered preference** — always tries account 1 first, falls back to 2, 3, etc.
 - **Rate limit tracking** — knows when each account resets, prefers available ones
 - **Auto token refresh** — refreshes expired OAuth tokens via macOS Keychain

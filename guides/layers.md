@@ -16,7 +16,9 @@ Claude Code → ModelHop (:4080) → Layer 1 → Layer 2 → api.anthropic.com
                 auth rotation     compression   logging     final target
 ```
 
-ModelHop handles authentication and account rotation, then forwards through each enabled layer in order. The last hop is always the final target (`api.anthropic.com` by default).
+ModelHop handles authentication and account rotation, then sends the request to the **first** enabled layer. From there, each layer passes it on, so every layer has to be configured with the address of the next one, and the last layer with the API itself.
+
+ModelHop only contacts `target` directly when no layer is enabled.
 
 ## Configuration
 
@@ -43,38 +45,15 @@ Layers are defined in `config.json`:
 
 ## Enabling and disabling
 
-Toggle a layer by setting `"enabled": true` or `false`. Reload without restart:
+Toggle a layer by setting `"enabled": true` or `false`. If you use several layers, update the forwarding address of the layer before it too. Reload without restart:
 
 ```bash
-kill -HUP $(lsof -ti:4080)
+kill -HUP $(lsof -ti tcp:4080 -sTCP:LISTEN)
 ```
 
-## Autostart
+## Starting layers
 
-Layers can be started automatically when you launch Claude Code via the `modelhop` launcher. Add an `autostart` block to any layer:
-
-```json
-{
-  "name": "headroom",
-  "url": "http://127.0.0.1:8787",
-  "enabled": true,
-  "autostart": {
-    "command": "headroom proxy --port 8787 --no-telemetry",
-    "healthcheck": "http://127.0.0.1:8787/health",
-    "log": "/tmp/headroom.log",
-    "pid": "/tmp/headroom.pid"
-  }
-}
-```
-
-The launcher checks the healthcheck URL before each session. If the layer isn't responding, it starts it and waits for readiness. Layers with `"enabled": false` are not auto-started.
-
-| Field | Required | Description |
-|-------|----------|-------------|
-| `command` | yes | Shell command to start the layer |
-| `healthcheck` | no | URL to poll for readiness (defaults to the layer's `url`) |
-| `log` | no | Log file path (defaults to `/tmp/{name}.log`) |
-| `pid` | no | PID file path (defaults to `/tmp/{name}.pid`) |
+ModelHop does not start layers. Start each enabled layer yourself before sending requests. While the first layer is unreachable, ModelHop answers with a 502.
 
 ## Layer requirements
 
@@ -84,11 +63,11 @@ Each layer must:
 2. **Forward requests upstream** to the next hop (or the final API)
 3. **Pass through response headers and body** (including SSE streaming)
 
-Most HTTP proxies satisfy these requirements out of the box.
+A reverse proxy with a fixed upstream satisfies these requirements. A forward proxy (the kind you set in `HTTPS_PROXY`) does not.
 
 ## Layer order
 
-Layers execute in array order. Put latency-sensitive layers first and optional/expensive layers last:
+List layers in the order requests pass through them. ModelHop uses the first enabled one, and the status endpoint shows the list as the chain:
 
 ```json
 {
@@ -99,7 +78,7 @@ Layers execute in array order. Put latency-sensitive layers first and optional/e
 }
 ```
 
-Chain: `ModelHop → cache → headroom → api.anthropic.com`
+Chain: `ModelHop → cache → headroom → api.anthropic.com`. Here, `cache` must be configured to forward to `http://127.0.0.1:8787`.
 
 ## Checking the chain
 
@@ -115,6 +94,6 @@ $ claude-proxy-status | jq '.chain'
 
 | Layer | Purpose | Docs |
 |-------|---------|------|
-| [Headroom](/guides/headroom) | Context compression (70-95% token savings) | [Setup guide](/guides/headroom) |
+| [Headroom](/guides/headroom) | Context compression | [Setup guide](/guides/headroom) |
 
-Want to build a custom layer? Any HTTP proxy that forwards requests will work. See the [layer requirements](#layer-requirements) above.
+Want to build a custom layer? Any reverse proxy that forwards requests will work. See the [layer requirements](#layer-requirements) above.

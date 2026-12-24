@@ -24,7 +24,7 @@ ModelHop is configured via `config.json` in the project root and environment var
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `port` | number | `4080` | Port the proxy listens on |
-| `target` | string | `https://api.anthropic.com` | Final upstream API URL |
+| `target` | string | `https://api.anthropic.com` | Upstream API URL, used when no layer is enabled. May include a base path |
 | `layers` | array | `[]` | Middleware [layers](/guides/layers) in the request chain |
 
 ### Layer object
@@ -32,18 +32,10 @@ ModelHop is configured via `config.json` in the project root and environment var
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `name` | string | yes | Display name for logs and status |
-| `url` | string | yes | Layer's URL (e.g. `http://127.0.0.1:8787`) |
+| `url` | string | yes | Layer's URL (e.g. `http://127.0.0.1:8787`). May include a base path |
 | `enabled` | boolean | yes | Whether to route through this layer |
-| `autostart` | object | no | Auto-start config (see below) |
 
-### Autostart object
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `command` | string | yes | Shell command to start the layer process |
-| `healthcheck` | string | no | URL to poll for readiness (defaults to layer `url`) |
-| `log` | string | no | Log file path (defaults to `/tmp/{name}.log`) |
-| `pid` | string | no | PID file path (defaults to `/tmp/{name}.pid`) |
+ModelHop refuses to start when `config.json` is not valid JSON or contains an invalid URL. Without a `config.json`, it uses the defaults.
 
 ## Environment variables
 
@@ -73,10 +65,10 @@ Accounts are not configured in ModelHop directly. They're managed by `ccs` and s
 ModelHop reloads config, accounts, and layers on `SIGHUP`:
 
 ```bash
-kill -HUP $(lsof -ti:4080)
+kill -HUP $(lsof -ti tcp:4080 -sTCP:LISTEN)
 ```
 
-This reloads without dropping active connections.
+This reloads without dropping active connections, and keeps known rate limits. If a file is missing or invalid, ModelHop logs the reason and keeps running with the previous state. Changing `port` requires a restart.
 
 ## Full example
 
@@ -88,13 +80,7 @@ This reloads without dropping active connections.
     {
       "name": "headroom",
       "url": "http://127.0.0.1:8787",
-      "enabled": true,
-      "autostart": {
-        "command": "headroom proxy --port 8787 --no-telemetry",
-        "healthcheck": "http://127.0.0.1:8787/health",
-        "log": "/tmp/headroom.log",
-        "pid": "/tmp/headroom.pid"
-      }
+      "enabled": true
     },
     {
       "name": "request-logger",
